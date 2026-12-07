@@ -73,15 +73,21 @@ Train thêm SQL không làm hỏng tool: pass^3 0.95 → 0.98, tokens per solved
 
 Lúc này đo regression bằng gì? Cột "SQL" không còn là regression check nữa, vì SQL đã nằm trong dữ liệu train: điểm cao ở đó là kết quả học, không phải bằng chứng "không quên". Trong LogiX không còn contract nào held-out, nên thứ duy nhất đo được ở đây là **interference** giữa hai contract (tool có tụt khi thêm SQL không: không tụt). Muốn đo regression thật cần một benchmark nằm ngoài dữ liệu train, ví dụ một bộ hỏi đáp tổng quát hoặc một contract thứ ba, đưa vào qua `--regress <benchmark>` ở đường tự do. Chúng tôi chưa chạy benchmark đó, nên không kết luận gì về việc model có quên năng lực chung hay không.
 
-## 8 · Bonus: micro-sweep r × lr (một phần, chưa đủ để nhận +5)
-Mỗi lần đổi một thứ so với cấu hình chính (r=16, α=32, lr 2e-4), giữ α/r = 2 khi đổi r. Cùng 60 task dev, k=3 (`results/bonus/<tên>/`).
+## 8 · Bonus: micro-sweep r × lr
+Mỗi lần đổi một thứ so với cấu hình chính (r=16, α=32, lr 2e-4), giữ α/r = 2 khi đổi r. k=3, temperature 0.7.
+r=4 được chấm trên đủ 60 task dev. Vì hết giờ, r=64 và hai mức lr chỉ được chấm trên **20 task dev đầu** mỗi contract (`--limit 20`). Để so cùng task, các cột dưới đây tính lại base, r=16 và r=4 trên đúng 20 task đó từ từng trial trong file JSON của chúng.
 
-| cấu hình | tham số train | loss cuối | tool · zero pass^3 | tokens / solved | SQL · few pass^3 (regression) |
+| cấu hình | tham số train | tool·zero pass^3 (20 task) | tok/solved (20 task) | SQL·few pass^3 (20 task) | tool·zero pass^3 (60 task) |
 |---|---|---|---|---|---|
-| r=4, α=8 | 2,523,136 (0.42%) | 0.0046 | 0.87 | 3611 | 0.22 |
-| **r=16, α=32 (chính)** | 10,092,544 (1.67%) | 0.0041 | **0.95** | 3432 | 0.23 |
-| r=64, α=128 | 40,370,176 (6.34%) | đang chạy | — | — | — |
-| lr 5e-5 | | chưa chạy kịp | — | — | — |
-| lr 5e-4 | | chưa chạy kịp | — | — | — |
+| base (prompt tốt nhất: few) | — | 0.35 | 11072 | 0.20 | 0.27 |
+| r=4, α=8 | 2,523,136 (0.42%) | 1.00 | 3052 | 0.20 | 0.87 |
+| **r=16, α=32 (chính)** | 10,092,544 (1.67%) | 0.95 | 3104 | 0.20 | 0.95 |
+| r=64, α=128 | 40,370,176 (6.34%) | 0.95 | 3038 | 0.30 | — |
+| lr 5e-5 (r=16) | 10,092,544 | 1.00 | 3053 | 0.05 (format 0.50) | — |
+| lr 5e-4 (r=16) | 10,092,544 | đã train (11.6 phút), chưa chấm xong | — | — | — |
 
-r=4 vẫn học được phần lớn (0.87, gấp 3 lần base 0.27) với 1/4 số tham số, nhưng thua r=16 tám điểm: lỗi chính là không đổi trạng thái xe (11 lượt) và chọn sai loại xe. Loss cuối của hai cấu hình gần như bằng nhau (0.0046 so với 0.0041), nên loss train không phân biệt được chúng; chỉ pass^3 trên dev mới cho thấy khác biệt. SQL không đổi (0.22 so với 0.23): rank nhỏ hơn không làm thay đổi regression. Sweep chưa xong do hết giờ (mỗi cấu hình mất khoảng 25 phút trên T4), các dòng trống sẽ được bổ sung nếu chạy xong.
+Nhận xét:
+- Trên 20 task đầu, mọi cấu hình đều đạt 0.95–1.00. Một task chỉ là 0.05 pass^3, nên slice này **không phân biệt được** các cấu hình. Bằng chứng rõ nhất là r=4: 1.00 trên 20 task đầu nhưng 0.87 trên đủ 60 task, thấp hơn r=16 (0.95). Phần khó nằm ở 40 task sau, nên kết luận về r và lr cần chấm đủ 60 task.
+- Rank: r=4 đã đủ để học phần lớn hành vi (gấp 3 lần base trên 60 task) với 1/4 số tham số, nhưng vẫn thua r=16. r=64 có gấp 4 lần tham số nhưng trên slice 20 task không hơn r=16. Tokens per solved gần như không đổi theo r (khoảng 3050), vì số lượt gọi tool do task quyết định.
+- Learning rate: lr 5e-5 vẫn đạt 1.00 trên tool, nhưng SQL (contract không train) tụt từ 0.20 xuống 0.05 và format SQL chỉ còn 0.50 (base 0.68, r=16 0.84). Đây là dấu hiệu regression rõ nhất trong toàn bộ sweep, và chỉ thấy được nhờ cột regression. Chúng tôi chưa đọc tay để biết model đang làm gì sai ở SQL, và 20 task là quá ít để khẳng định.
+- Hạn chế: runtime Colab bị ngắt lúc 15:58 khi đang chấm lr 5e-4. Kết quả JSON của r=64 và lr 5e-5 nằm trên runtime và bị mất trước khi kịp chép về. Số liệu hai dòng đó chép từ log terminal (`results/bonus/sweep_terminal.png`), không có file JSON từng trial. JSON của r=4 và r=16 có đủ trong `results/bonus/r4/` và `results/`.
