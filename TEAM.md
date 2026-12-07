@@ -1,27 +1,15 @@
 # LAB 21 · Nhóm
 
-Tên nhóm: [điền] · Lớp: [L3A / L3B] · Repo: [điền tên repo theo SUBMISSION.md]
+Tên nhóm: ThanDucTrung (cá nhân) · Lớp: L3A · Repo: K5-L3A-Track3-Day21-ThanDucTrung-2A202603449-LoRASFT
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | [điền] (trưởng nhóm) | [điền] | [điền] | [có / chưa] |
-| 2 | [điền] | [điền] | [điền] | [có / chưa] |
-| 3 | [điền] | [điền] | [điền] | [có / chưa] |
-
-Nhóm 1 người chỉ cần điền dòng 1. Xoá các dòng không dùng.
+| 1 | Thân Đức Trung (trưởng nhóm) | 2A202603449 | Làm toàn bộ: mask audit, train, so sánh, export, báo cáo | chưa |
 
 # Cá nhân
 
-Mỗi thành viên có một mục, đặt tên theo mẫu `## HoVaTen-MSSV` (không dấu).
+## ThanDucTrung-2A202603449
 
-## NguyenVanA-2201234
-
-- Checkpoint đã làm: [CP1 / CP2 / CP3 / CP4]
-- Đã làm gì: [viết 2–3 câu]
-- Đóng góp: [số]%
-
-## HoVaTen-MSSV
-
-- Checkpoint đã làm: [điền]
-- Đã làm gì: [viết 2–3 câu]
-- Đóng góp: [số]%
+- Checkpoint đã làm: CP1 / CP2 / CP3 / CP4
+- Đã làm gì: Chạy mask audit và đọc phần mang loss trước khi train; train LoRA (r=16, α=32, all-linear) trên Qwen3-0.6B bằng Colab T4. So sánh base (prompt tốt nhất) với adapted trên cùng dev task IDs, đo regression trên contract SQL, export GGUF rồi chạy lại dev slice, và viết REPORT.
+- Đóng góp: 100%

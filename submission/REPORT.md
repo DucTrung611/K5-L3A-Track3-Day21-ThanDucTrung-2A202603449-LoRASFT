@@ -1,34 +1,61 @@
 # LAB 21 · Báo cáo (1 trang)
 
-Nhóm: [điền tên thành viên] · Máy: [điền: Colab T4 / GPU / Mac / CPU] · Adapter: [điền: live do nhóm train / recorded của GV]
-Đường: [điền: LogiX / tự do: dữ liệu của nhóm, benchmark của nhóm, hay cả hai] · Model: [điền: Qwen3-0.6B hoặc model nhóm chọn]
-Repo: [điền tên repo theo SUBMISSION.md] · Thành viên và đóng góp: xem `TEAM.md`
-Link adapter / GGUF: [điền link HF hoặc Drive] · Công cụ AI đã dùng: [điền, hoặc "không"]
+Nhóm: Thân Đức Trung (cá nhân) · Máy: Colab T4 (bước 1 chạy thêm trên CPU local để kiểm tra) · Adapter: live (tự train, `adapter_origin: student`)
+Đường: LogiX · Model: Qwen/Qwen3-0.6B
+Repo: K5-L3A-Track3-Day21-ThanDucTrung-2A202603449-LoRASFT · Thành viên và đóng góp: xem `TEAM.md`
+Link notebook Colab (đã chạy toàn bộ pipeline): https://colab.research.google.com/drive/1zbgHTCGO2VTC8JIsYGFa6dVrp_hgcBAa?usp=sharing
+Adapter / GGUF: lưu tại Google Drive `MyDrive/lab21` (adapters/n21-lora, gguf/n21-Q8_0.gguf, gguf/n21-Q4_K_M.gguf)
+Công cụ AI đã dùng: Claude Code (đọc code, lập plan, viết notebook Colab, điều khiển Colab qua trình duyệt, soạn nháp báo cáo). Mọi số liệu lấy từ `results/`.
 
 ## 1 · Mask audit
-[viết 2–3 câu: phần nào được tính loss, phần nào bị loại, vì sao]
+Ở row mẫu A-0002 (quyết định 3/4), chỉ 37/1194 token (3,1%) mang loss: một khối `<tool_call>…</tool_call><|im_end|>`. System prompt, câu hỏi, các lượt trước và mọi tool result chỉ là context. Tool result không mang loss vì đó là lời của database, không phải của model; train lên nó là dạy model bịa observation. Render cả trajectory thì chỉ 1/4 lượt có prompt inference là prefix của text train (khối `<think>` rỗng chỉ có ở lượt cuối), nên mỗi quyết định được cắt thành một dòng riêng.
 
 ## 2 · Train
-Config: [điền r, α, target modules, lr, epochs] · rows: [số] · thời gian: [số] phút.
-[viết 1–2 câu: loss nói gì, và vì sao không dùng nó để kết luận]
+Config: r=16, α=32, all-linear (q,k,v,o,gate,up,down), dropout 0.05, lr 2e-4 cosine, warmup 10, 1 epoch, effective batch 8 (2 × accum 4), max_length 1536, seed 21, fp16 trên T4 · rows: 1040 · thời gian: 11.1 phút (665.8 s, 130 step).
+Pool N19: 1058 lượt → 782 PASS sau lọc verdict → 727 sau khử trùng → 1040 row (chỉ contract tool, mỗi quyết định một row); 34,400 / 1,118,648 token (3.08%) mang loss; 10,092,544 tham số train (1.67%). Tách theo `task_id`, `assert_no_leak` đảm bảo không task dev nào vào train.
+Loss giảm từ 0.6458 (step 5) xuống 0.0041 (step 130). Con số này chỉ nói model chép lại được quyết định trên chính dữ liệu train, có thể là học thuộc. Vì vậy adapter không được chọn theo loss: kết luận chỉ dựa trên pass^k ở §3, đo trên 60 task dev chưa từng thấy.
 
-## 3 · Base vs adapted trên cùng dev task / benchmark item IDs (k = [số])
+## 3 · Base vs adapted trên cùng dev task / benchmark item IDs (k = 3)
+
+60 task dev mỗi contract, cùng task IDs, temperature 0.7, 3 lượt mỗi task (`results/compare.json`, `results/summary.md`).
 
 | | prompt | pass^k | tokens / solved |
 |---|---|---|---|
-| base (prompt tốt nhất) | [điền mode] | [số] | [số] |
-| adapted | zero | [số] | [số] |
-| regression: contract còn lại | base → adapted | [số] → [số] | |
+| base (prompt tốt nhất) | few (4 ví dụ) | 0.27 (0.2667) | 13283 |
+| adapted | zero | 0.95 | 3432 |
+| regression: contract còn lại (SQL, cùng prompt few) | base → adapted | 0.17 → 0.23 (0.1667 → 0.2333, Δ +0.0666) | |
 
-Kết luận: [viết: train có thắng prompt mạnh nhất không, trên contract nào, đổi lại cái gì]
+Chi tiết các run (tool): base·zero pass^k 0.07, pass^1 0.11; base·few pass^k 0.27, pass^1 0.30; adapted·zero pass^k 0.95, pass^1 0.98. Prompt mỗi call: base·few 1920 token, adapted·zero 1055 token.
+
+Kết luận: trên contract tool, adapter (prompt zero) thắng prompt mạnh nhất của base (few-shot) rất xa: pass^3 0.27 → 0.95, và tốn ít token hơn khoảng 3.9 lần cho mỗi task giải được (13283 → 3432). Một phần nhờ prompt ngắn hơn (không còn ví dụ), phần chính là ít lượt hỏng hơn. Base·few hỏng chủ yếu vì không làm đủ chuỗi tool: không đổi xe (23 lượt), không huỷ lô (11), từ chối/huỷ mà không gọi `get_shipment` trước (9). Adapted chỉ còn 1 lượt hỏng cho mỗi loại lỗi. Contract SQL không được train không bị hỏng: pass^3 nhích từ 0.17 lên 0.23, và tỉ lệ đúng format tăng từ 0.68 lên 0.84. Chênh +0.07 chỉ là 4/60 task, nằm trong mức nhiễu của k=3, nên chúng tôi kết luận "không thấy regression", không kết luận "SQL tốt lên".
 
 ## 4 · Export
+merge (W + α/r·BA) → GGUF f16 → Q8_0 / Q4_K_M → `llama-server --jinja` (GPU, `-ngl 99`) → chạy lại 30 task dev đầu, k=3 (`results/export.json`).
+
 | file | MB | pass^k |
 |---|---|---|
-| trước export (HF) | — | [số] |
-| [điền file] | [số] | [số] |
+| trước export (HF, cùng 30 task) | — | 0.9333 |
+| n21-f16.gguf | 1198.2 | 0.9667 |
+| n21-Q8_0.gguf | 639.4 | 0.9667 |
+| n21-Q4_K_M.gguf | 396.7 | 0.9333 |
 
-[viết 1–2 câu: export có làm mất gì không? template có nằm trong GGUF không?]
+Export không làm mất điểm: cả ba file giữ pass^3 0.93–0.97 so với 0.93 trước export, format 1.0. Chênh lệch 0.03 là 1 task trên 30, nằm trong nhiễu sampling (backend khác: transformers và llama.cpp). Q4_K_M nhỏ hơn f16 khoảng 3 lần mà không mất điểm trên slice này. Chat template có nằm trong GGUF (`template_in_gguf: true`, 4168 ký tự) và được dùng qua `--jinja`.
 
 ## 5 · Điều chúng tôi chưa chắc
-[viết: giới hạn của phép đo: số task, k, một seed, máy khác nhau …]
+- Chỉ 60 task dev mỗi contract, k=3, một seed, một config (r=16): mỗi task chiếm 0.017 pass^k, nên các chênh lệch nhỏ (regression +0.07, export ±0.03) là nhiễu.
+- Bước 3 chạy với `--batch 4` (batch 16 mặc định bị CUDA OOM trên T4). Seed sampling phụ thuộc vị trí trong batch, nên con số không tái tạo y hệt nếu đổi batch. Base và adapted vẫn được chấm cùng điều kiện.
+- Bước 4 chỉ đo 30 task đầu, và chạy trên backend khác (llama.cpp) so với bước 3 (transformers).
+- Split theo `task_id`, nhưng task dev và train dùng chung các mẫu câu và họ task (lookup, reassign, …). Điểm 0.95 đo khả năng làm đúng task mới cùng phân phối, chưa nói gì về câu hỏi hoặc quy tắc khác hẳn.
+- Checker v3 vẫn có thể còn lỗ chưa biết. Chúng tôi chưa đọc tay các trajectory PASS của adapted.
+- Bước 4 trên Colab: mặc định server chạy CPU (rất chậm), nên phải đặt `N21_GPU_LAYERS=99`. Bản llama.cpp CUDA cần thư viện CUDA 12 trong khi Colab dùng CUDA 13, nên chúng tôi trỏ `LD_LIBRARY_PATH` tới `libcudart.so.12`/`libcublas.so.12` của các gói pip `nvidia-*`. Lần chạy thành công được gọi từ terminal Colab, cùng lệnh `steps/4_export.py --adapter adapters/n21-lora --limit 30`.
+
+## 6 · Bonus: export với `--no-template-kwargs` (+2)
+Cùng 3 file GGUF, cùng 30 task, nhưng không gửi `chat_template_kwargs: {enable_thinking: false}` (`results/bonus/no-template-kwargs/export.json`):
+
+| file | pass^k có gửi kwargs | pass^k không gửi |
+|---|---|---|
+| n21-f16.gguf | 0.9667 | 0.2 |
+| n21-Q8_0.gguf | 0.9667 | 0.2333 |
+| n21-Q4_K_M.gguf | 0.9333 | 0.2333 |
+
+Không có cờ này, template Qwen3 trong GGUF để model ở chế độ thinking: model mở khối `<think>` dài (trung bình 226 token completion mỗi call so với 92) và bị cắt ở `max_tokens` trước khi kịp trả lời. Lỗi chính là "không có câu trả lời cuối" (46 lượt ở f16), format tụt xuống 0.85–0.89. Adapter được train ở chế độ non-thinking (khối `<think>` rỗng), nên prompt lúc serve phải render đúng như lúc train. Cùng một file weights, chỉ khác một tham số của template, mà pass^3 mất 0.70–0.77. Đây là lý do file đã export phải được đo lại.
