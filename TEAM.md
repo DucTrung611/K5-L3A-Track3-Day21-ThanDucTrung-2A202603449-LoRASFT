@@ -4,7 +4,7 @@ Tên nhóm: ThanDucTrung (cá nhân) · Lớp: L3A · Repo: K5-L3A-Track3-Day21-
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | Thân Đức Trung (trưởng nhóm) | 2A202603449 | Làm toàn bộ: mask audit, train, so sánh, export, báo cáo | chưa |
+| 1 | Thân Đức Trung (trưởng nhóm) | 2A202603449 | Làm toàn bộ: mask audit, train, so sánh, export, báo cáo | Đã nộp link LMS |
 
 # Cá nhân
 

@@ -4,7 +4,7 @@ Nhóm: Thân Đức Trung (cá nhân) · Máy: Colab T4 (bước 1 chạy thêm 
 Đường: LogiX · Model: Qwen/Qwen3-0.6B
 Repo: K5-L3A-Track3-Day21-ThanDucTrung-2A202603449-LoRASFT · Thành viên và đóng góp: xem `TEAM.md`
 Link notebook Colab (đã chạy toàn bộ pipeline): https://colab.research.google.com/drive/1zbgHTCGO2VTC8JIsYGFa6dVrp_hgcBAa?usp=sharing
-Adapter / GGUF: lưu tại Google Drive `MyDrive/lab21` (adapters/n21-lora, gguf/n21-Q8_0.gguf, gguf/n21-Q4_K_M.gguf)
+Adapter / GGUF (Google Drive, thư mục `lab21`): https://drive.google.com/drive/folders/1vBTFwl00spH-mKUWPNqsfwhBCbhNkG3S?usp=sharing (adapters/n21-lora, gguf/n21-Q8_0.gguf, gguf/n21-Q4_K_M.gguf)
 Công cụ AI đã dùng: Claude Code (đọc code, lập plan, viết notebook Colab, điều khiển Colab qua trình duyệt, soạn nháp báo cáo). Mọi số liệu lấy từ `results/`.
 
 ## 1 · Mask audit
