@@ -59,3 +59,29 @@ Cùng 3 file GGUF, cùng 30 task, nhưng không gửi `chat_template_kwargs: {en
 | n21-Q4_K_M.gguf | 0.9333 | 0.2333 |
 
 Không có cờ này, template Qwen3 trong GGUF để model ở chế độ thinking: model mở khối `<think>` dài (trung bình 226 token completion mỗi call so với 92) và bị cắt ở `max_tokens` trước khi kịp trả lời. Lỗi chính là "không có câu trả lời cuối" (46 lượt ở f16), format tụt xuống 0.85–0.89. Adapter được train ở chế độ non-thinking (khối `<think>` rỗng), nên prompt lúc serve phải render đúng như lúc train. Cùng một file weights, chỉ khác một tham số của template, mà pass^3 mất 0.70–0.77. Đây là lý do file đã export phải được đo lại.
+
+## 7 · Bonus: train cả hai contract (+5)
+`2_train.py --contracts tool sql --out adapters/both` (r=16, α=32, lr 2e-4, mọi thứ khác giữ nguyên) → 1407 row (1040 tool + 367 sql), 46,029 / 1,224,073 token mang loss (3.76%), 176 step, 14.0 phút. Chấm trên cùng 60 task dev mỗi contract, k=3 (`steps/bonus_eval.py`, `results/bonus/both/`). Base lấy lại từ `results/base-*.json` (cùng task IDs).
+
+| | tool · zero | SQL · few | SQL · zero |
+|---|---|---|---|
+| base (prompt tốt nhất) | 0.27 (few) | 0.17 | — |
+| adapter chỉ tool (r16, §3) | 0.95 · 3432 tok/solved | 0.23 | — |
+| adapter cả hai contract | 0.98 · 3416 tok/solved | 0.83 | 0.98 · 295 tok/solved |
+
+Train thêm SQL không làm hỏng tool: pass^3 0.95 → 0.98, tokens per solved gần như không đổi (cùng mức nhiễu 2/60 task). SQL nhảy từ 0.23 lên 0.98 khi hỏi đúng kiểu prompt lúc train (zero). Với prompt few-shot chỉ còn 0.83: 4 ví dụ đặt trước làm prompt lệch khỏi định dạng đã train, đúng bài học "prompt lúc serve phải giống prompt lúc train" ở §6.
+
+Lúc này đo regression bằng gì? Cột "SQL" không còn là regression check nữa, vì SQL đã nằm trong dữ liệu train: điểm cao ở đó là kết quả học, không phải bằng chứng "không quên". Trong LogiX không còn contract nào held-out, nên thứ duy nhất đo được ở đây là **interference** giữa hai contract (tool có tụt khi thêm SQL không: không tụt). Muốn đo regression thật cần một benchmark nằm ngoài dữ liệu train, ví dụ một bộ hỏi đáp tổng quát hoặc một contract thứ ba, đưa vào qua `--regress <benchmark>` ở đường tự do. Chúng tôi chưa chạy benchmark đó, nên không kết luận gì về việc model có quên năng lực chung hay không.
+
+## 8 · Bonus: micro-sweep r × lr (một phần, chưa đủ để nhận +5)
+Mỗi lần đổi một thứ so với cấu hình chính (r=16, α=32, lr 2e-4), giữ α/r = 2 khi đổi r. Cùng 60 task dev, k=3 (`results/bonus/<tên>/`).
+
+| cấu hình | tham số train | loss cuối | tool · zero pass^3 | tokens / solved | SQL · few pass^3 (regression) |
+|---|---|---|---|---|---|
+| r=4, α=8 | 2,523,136 (0.42%) | 0.0046 | 0.87 | 3611 | 0.22 |
+| **r=16, α=32 (chính)** | 10,092,544 (1.67%) | 0.0041 | **0.95** | 3432 | 0.23 |
+| r=64, α=128 | 40,370,176 (6.34%) | đang chạy | — | — | — |
+| lr 5e-5 | | chưa chạy kịp | — | — | — |
+| lr 5e-4 | | chưa chạy kịp | — | — | — |
+
+r=4 vẫn học được phần lớn (0.87, gấp 3 lần base 0.27) với 1/4 số tham số, nhưng thua r=16 tám điểm: lỗi chính là không đổi trạng thái xe (11 lượt) và chọn sai loại xe. Loss cuối của hai cấu hình gần như bằng nhau (0.0046 so với 0.0041), nên loss train không phân biệt được chúng; chỉ pass^3 trên dev mới cho thấy khác biệt. SQL không đổi (0.22 so với 0.23): rank nhỏ hơn không làm thay đổi regression. Sweep chưa xong do hết giờ (mỗi cấu hình mất khoảng 25 phút trên T4), các dòng trống sẽ được bổ sung nếu chạy xong.
